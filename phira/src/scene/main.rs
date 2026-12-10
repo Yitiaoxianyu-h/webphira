@@ -90,6 +90,8 @@ pub struct MainScene {
     /// 上一次通知页面「显示全屏按钮」的状态，只在变化时才跨边界调用，
     /// 避免每帧都往 JS 侧发一次。
     fs_btn_visible: bool,
+    /// 右下角性能齿轮按钮的显隐状态，与全屏按钮一样只在游戏大厅显示。
+    perf_btn_visible: bool,
 
     // batch import
     batch_import_confirm: Arc<AtomicBool>,
@@ -210,6 +212,7 @@ impl MainScene {
             mp_save_pos_at: None,
 
             fs_btn_visible: false,
+            perf_btn_visible: false,
 
             batch_import_confirm: Arc::default(),
             batch_import: None,
@@ -837,13 +840,17 @@ impl Scene for MainScene {
 
         self.pages.last_mut().unwrap().render_top(ui, s)?;
 
-        // 全屏切换按钮只在游戏大厅（只剩下 HomePage 这一层页面）显示。
-        // 按钮本身是页面里的 HTML 元素，这里只负责通知它显隐，
+        // 全屏切换按钮和性能齿轮只在游戏大厅（只剩下 HomePage 这一层页面）显示。
+        // 按钮本身是页面里的 HTML 元素，这里只负责通知它们显隐，
         // 且只在状态变化时跨边界调用，避免每帧都往 JS 侧发一次。
-        let fs_visible = self.pages.len() == 1;
-        if fs_visible != self.fs_btn_visible {
-            self.fs_btn_visible = fs_visible;
-            prpr::web_host::set_fullscreen_btn(fs_visible);
+        let home_visible = self.pages.len() == 1;
+        if home_visible != self.fs_btn_visible {
+            self.fs_btn_visible = home_visible;
+            prpr::web_host::set_fullscreen_btn(home_visible);
+        }
+        if home_visible != self.perf_btn_visible {
+            self.perf_btn_visible = home_visible;
+            prpr::web_host::set_perf_btn(home_visible);
         }
 
         if get_data().config.mp_enabled {
@@ -896,10 +903,14 @@ impl Scene for MainScene {
                 let _ = bgm.fade_out(0.5);
             }
             // 即将离开大厅进入别的场景（游玩 / 活动 / 章节等），
-            // 此时 MainScene 不再渲染，必须主动把全屏按钮收起来。
+            // 此时 MainScene 不再渲染，必须主动把两个 HTML 按钮都收起来。
             if self.fs_btn_visible {
                 self.fs_btn_visible = false;
                 prpr::web_host::set_fullscreen_btn(false);
+            }
+            if self.perf_btn_visible {
+                self.perf_btn_visible = false;
+                prpr::web_host::set_perf_btn(false);
             }
         }
         res

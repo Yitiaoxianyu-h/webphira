@@ -16,6 +16,7 @@ mod imp {
         fn host_take_file_data(out: *mut u8, cap: usize) -> i32;
         fn host_open_url(ptr: *const u8, len: usize);
         fn host_set_fullscreen_btn(visible: i32);
+        fn host_set_perf_btn(visible: i32);
         // 页面右下角性能面板的设置（web/render.js -> web/host.js）
         fn host_render_scale() -> f32;
         fn host_render_backend() -> i32;
@@ -68,6 +69,11 @@ mod imp {
     /// 认这个手势。直接由 HTML 按钮响应点击最稳。
     pub fn set_fullscreen_btn(visible: bool) {
         unsafe { host_set_fullscreen_btn(visible as i32) }
+    }
+
+    /// 通知页面是否显示右下角的性能设置齿轮（仅游戏大厅显示）。
+    pub fn set_perf_btn(visible: bool) {
+        unsafe { host_set_perf_btn(visible as i32) }
     }
 
     /// 渲染分辨率倍率（1.0 = 设备原生像素）。gl.js 已据此调整 canvas 尺寸，
@@ -164,7 +170,7 @@ mod imp {
 #[cfg(target_arch = "wasm32")]
 pub use imp::{
     log, mp_close, mp_error, mp_open, mp_recv, mp_send, mp_set_init, mp_status, now, open_url, pick_file, poll_prompt, prompt_async, render_backend,
-    render_fps_cap, render_lowend, render_scale, set_fullscreen_btn, take_picked_file,
+    render_fps_cap, render_lowend, render_scale, set_fullscreen_btn, set_perf_btn, take_picked_file,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -183,6 +189,9 @@ pub fn prompt_async(_default: &str) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn set_fullscreen_btn(_visible: bool) {}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn set_perf_btn(_visible: bool) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn render_scale() -> f32 {

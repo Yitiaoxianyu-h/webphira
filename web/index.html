@@ -164,7 +164,16 @@
             backdrop-filter: blur(8px);
             color: #e8e4f5;
             cursor: pointer;
-            transition: background .2s ease, border-color .2s ease, transform .2s ease;
+            /* 与左下角全屏按钮一致：由 wasm 侧通知显隐，只在游戏大厅出现 */
+            opacity: 0;
+            transform: translateY(6px);
+            pointer-events: none;
+            transition: opacity .28s ease, transform .28s ease, background .2s ease, border-color .2s ease;
+        }
+        #perfBtn.show {
+            opacity: 1;
+            transform: none;
+            pointer-events: auto;
         }
         #perfBtn:hover, #perfBtn.active {
             background: rgba(124, 77, 255, .5);
@@ -403,6 +412,17 @@
             var info = document.getElementById('perfInfo');
             var foot = document.getElementById('perfFoot');
             if (!api || !btn || !panel) return;
+
+            // wasm 侧（MainScene）只在游戏大厅把它设为 true；进入设置/游玩等页面后收起。
+            window.__phiraPerfBtn = false;
+            window.__phiraSyncPerfBtn = function () {
+                var show = !!window.__phiraPerfBtn;
+                btn.classList.toggle('show', show);
+                if (!show) {
+                    panel.classList.remove('show');
+                    btn.classList.remove('active');
+                }
+            };
 
             function fmtCaps(c) {
                 if (!c) return '正在检测 GPU…';

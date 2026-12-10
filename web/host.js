@@ -86,6 +86,14 @@
         }
     }
 
+    // 与全屏按钮同理：只在游戏大厅显示右下角性能齿轮。
+    function host_set_perf_btn(visible) {
+        window.__phiraPerfBtn = visible !== 0;
+        if (typeof window.__phiraSyncPerfBtn === "function") {
+            window.__phiraSyncPerfBtn();
+        }
+    }
+
     // 页面右下角性能面板的选项（render.js 负责持久化，这里只是同步读取）。
     function renderOpts() {
         return window.__phiraRender || null;
@@ -657,6 +665,7 @@
         host_random: host_random,
         host_open_url: host_open_url,
         host_set_fullscreen_btn: host_set_fullscreen_btn,
+        host_set_perf_btn: host_set_perf_btn,
         host_render_scale: host_render_scale,
         host_render_backend: host_render_backend,
         host_render_fps_cap: host_render_fps_cap,
