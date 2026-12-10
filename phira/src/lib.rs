@@ -213,6 +213,25 @@ async fn the_main() -> Result<()> {
     sync_data();
     save_data()?;
 
+    // 页面右下角性能面板的「低配省电模式」只在本次会话内覆盖昂贵特效：
+    // 不写回 data.json，用户关掉后再开仍保留自己的原始设置。
+    #[cfg(target_arch = "wasm32")]
+    if prpr::web_host::render_lowend() {
+        let config = &mut get_data_mut().config;
+        config.fxaa = false;
+        config.particle = false;
+        config.disable_effect = true;
+        config.sample_count = 1;
+    }
+    #[cfg(target_arch = "wasm32")]
+    info!(
+        "render config: backend={} scale={:.2} fps_cap={} lowend={}",
+        prpr::web_host::render_backend(),
+        prpr::web_host::render_scale(),
+        prpr::web_host::render_fps_cap(),
+        prpr::web_host::render_lowend()
+    );
+
     // Warm up the offline banned-word automaton so local edits can check
     // synchronously. No-op without the `aa` feature.
     #[cfg(not(target_arch = "wasm32"))]

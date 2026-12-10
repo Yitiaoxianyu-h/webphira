@@ -143,6 +143,117 @@
         #fsBtn.is-fullscreen .icon-exit {
             display: block;
         }
+
+        /* ---------- 右下角：性能 / 渲染设置 ---------- */
+        #perfBtn {
+            position: fixed;
+            right: 14px;
+            bottom: 14px;
+            /* 高于加载遮罩（200），这样在 wasm 尚未就绪时也能调整设置 */
+            z-index: 250;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            border: 1px solid rgba(255, 255, 255, .18);
+            border-radius: 12px;
+            background: rgba(20, 16, 34, .55);
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            color: #e8e4f5;
+            cursor: pointer;
+            transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        }
+        #perfBtn:hover, #perfBtn.active {
+            background: rgba(124, 77, 255, .5);
+            border-color: rgba(179, 136, 255, .65);
+        }
+        #perfBtn:active { transform: scale(.94); }
+        #perfBtn svg { width: 22px; height: 22px; display: block; }
+        #perfBtn.active svg { transform: rotate(45deg); transition: transform .25s ease; }
+
+        #perfPanel {
+            position: fixed;
+            right: 14px;
+            bottom: 68px;
+            z-index: 260;
+            width: min(360px, calc(100vw - 28px));
+            max-height: min(70vh, 520px);
+            overflow-y: auto;
+            box-sizing: border-box;
+            padding: 16px 16px 14px;
+            border: 1px solid rgba(179, 136, 255, .28);
+            border-radius: 14px;
+            background: rgba(16, 12, 28, .94);
+            -webkit-backdrop-filter: blur(14px);
+            backdrop-filter: blur(14px);
+            box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+            color: #e8e4f5;
+            font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+            display: none;
+        }
+        #perfPanel.show { display: block; }
+        #perfPanel h3 {
+            margin: 0 0 4px;
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: .04em;
+        }
+        #perfPanel .perf-note {
+            margin: 0 0 12px;
+            font-size: 11px;
+            line-height: 1.5;
+            color: #9c94bd;
+        }
+        #perfPanel .perf-group { margin-bottom: 12px; }
+        #perfPanel .perf-group > label {
+            display: block;
+            font-size: 12px;
+            color: #b9b2d6;
+            margin-bottom: 6px;
+        }
+        #perfPanel .perf-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        #perfPanel button.opt {
+            flex: 1 1 auto;
+            min-width: 64px;
+            padding: 7px 8px;
+            font-size: 12px;
+            color: #cfc8e8;
+            background: rgba(255, 255, 255, .06);
+            border: 1px solid rgba(255, 255, 255, .12);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background .15s ease, border-color .15s ease, color .15s ease;
+        }
+        #perfPanel button.opt:hover { background: rgba(124, 77, 255, .28); }
+        #perfPanel button.opt.on {
+            color: #fff;
+            background: rgba(124, 77, 255, .62);
+            border-color: rgba(179, 136, 255, .8);
+        }
+        #perfPanel .perf-info {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, .1);
+            font-size: 11px;
+            line-height: 1.6;
+            color: #8d86ab;
+            word-break: break-word;
+        }
+        #perfPanel .perf-info b { color: #b388ff; font-weight: 600; }
+        #perfPanel .perf-foot {
+            margin-top: 8px;
+            font-size: 11px;
+            color: #ffb86b;
+            display: none;
+        }
+        #perfPanel .perf-foot.show { display: block; }
     </style>
 
     <!-- Microsoft Clarity 埋点 -->
@@ -177,6 +288,56 @@
             <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>
         </svg>
     </button>
+
+    <!-- 右下角性能设置：渲染后端 / 分辨率 / 帧率上限 / 低配模式 -->
+    <button id="perfBtn" type="button" aria-label="性能设置" title="性能设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.04 1.56V21a2 2 0 1 1-4 0v-.08A1.7 1.7 0 0 0 9.9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 5.54 15a1.7 1.7 0 0 0-1.56-1.04H4a2 2 0 1 1 0-4h.08A1.7 1.7 0 0 0 5.6 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 10 4.6a1.7 1.7 0 0 0 1.04-1.56V3a2 2 0 1 1 4 0v.08A1.7 1.7 0 0 0 16.1 4.6a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 20.46 9v.08A1.7 1.7 0 0 0 22 10.12h.08a2 2 0 1 1 0 4H22a1.7 1.7 0 0 0-1.56 1.04z"/>
+        </svg>
+    </button>
+    <div id="perfPanel" role="dialog" aria-label="性能设置">
+        <h3>性能设置</h3>
+        <p class="perf-note">浏览器不向 WebAssembly 直接开放 Vulkan。「Vulkan / 高性能」模式优先使用 WebGL2 + 高性能 GPU（Windows/Linux 上多为 Vulkan/ANGLE 后端），并关闭抗锯齿、降低特效与分辨率开销。</p>
+
+        <div class="perf-group">
+            <label>渲染后端</label>
+            <div class="perf-row" data-key="backend">
+                <button type="button" class="opt" data-value="auto">自动</button>
+                <button type="button" class="opt" data-value="vulkan">Vulkan / 高性能</button>
+                <button type="button" class="opt" data-value="webgl">WebGL / 兼容</button>
+            </div>
+        </div>
+        <div class="perf-group">
+            <label>渲染分辨率</label>
+            <div class="perf-row" data-key="scale">
+                <button type="button" class="opt" data-value="1">100%</button>
+                <button type="button" class="opt" data-value="0.85">85%</button>
+                <button type="button" class="opt" data-value="0.7">70%</button>
+                <button type="button" class="opt" data-value="0.5">50%</button>
+            </div>
+        </div>
+        <div class="perf-group">
+            <label>帧率上限</label>
+            <div class="perf-row" data-key="fps">
+                <button type="button" class="opt" data-value="0">跟随屏幕</button>
+                <button type="button" class="opt" data-value="60">60</button>
+                <button type="button" class="opt" data-value="30">30</button>
+                <button type="button" class="opt" data-value="24">24</button>
+            </div>
+        </div>
+        <div class="perf-group">
+            <label>低配省电模式（关闭粒子 / FXAA / 后期特效 / MSAA）</label>
+            <div class="perf-row" data-key="lowend">
+                <button type="button" class="opt" data-value="0">关闭</button>
+                <button type="button" class="opt" data-value="1">开启</button>
+            </div>
+        </div>
+
+        <div class="perf-info" id="perfInfo">正在检测 GPU…</div>
+        <div class="perf-foot" id="perfFoot">渲染后端已变更，正在重新加载以重建 WebGL 上下文…</div>
+    </div>
 
     <script>
         // 全屏切换按钮的点击与状态同步。
@@ -227,6 +388,101 @@
                 document.addEventListener(name, syncIcon);
             });
             syncIcon();
+        })();
+    </script>
+
+    <!-- 渲染性能设置：必须在下面齿轮面板脚本与 gl.js 之前加载 -->
+    <script src="./render.js"></script>
+
+    <script>
+        // 右下角性能面板。所有选项由 web/render.js 管理并持久化在 localStorage。
+        (function () {
+            var api = window.__phiraRender;
+            var btn = document.getElementById('perfBtn');
+            var panel = document.getElementById('perfPanel');
+            var info = document.getElementById('perfInfo');
+            var foot = document.getElementById('perfFoot');
+            if (!api || !btn || !panel) return;
+
+            function fmtCaps(c) {
+                if (!c) return '正在检测 GPU…';
+                var mode = api.get().backend;
+                var lines = [];
+                lines.push('<b>当前后端</b>：' + (mode === 'vulkan' ? 'Vulkan / 高性能（WebGL2）'
+                    : mode === 'webgl' ? 'WebGL / 兼容' : '自动'));
+                lines.push('<b>WebGL</b>：' + (c.webgl ? (c.webgl.length > 90 ? c.webgl.slice(0, 90) + '…' : c.webgl) : '未知'));
+                lines.push('<b>WebGPU</b>：' + (c.webgpu ? '可用' : '不可用')
+                    + (c.gpuName ? '（' + c.gpuName + '）' : ''));
+                if (c.vulkanByGL || c.vulkan) lines.push('<b>Vulkan 驱动路径</b>：已检测到');
+                return lines.join('<br>');
+            }
+
+            function refresh() {
+                var s = api.get();
+                panel.querySelectorAll('.perf-row').forEach(function (row) {
+                    var key = row.getAttribute('data-key');
+                    var value = key === 'lowend' ? (s.lowend ? '1' : '0') : String(s[key]);
+                    row.querySelectorAll('button.opt').forEach(function (b) {
+                        b.classList.toggle('on', b.getAttribute('data-value') === value);
+                    });
+                });
+                info.innerHTML = fmtCaps(api.caps());
+            }
+
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var open = !panel.classList.contains('show');
+                panel.classList.toggle('show', open);
+                btn.classList.toggle('active', open);
+                if (open) refresh();
+                // 别让这次点击被页面级的键盘/指针转发当成游戏输入。
+                document.getElementById('glcanvas').focus();
+            });
+            document.addEventListener('pointerdown', function (e) {
+                if (panel.classList.contains('show') && !panel.contains(e.target) && e.target !== btn) {
+                    panel.classList.remove('show');
+                    btn.classList.remove('active');
+                }
+            }, true);
+
+            panel.addEventListener('pointerdown', function (e) { e.stopPropagation(); }, true);
+            panel.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var b = e.target.closest ? e.target.closest('button.opt') : null;
+                if (!b || !panel.contains(b)) return;
+                var row = b.parentNode;
+                var key = row.getAttribute('data-key');
+                var raw = b.getAttribute('data-value');
+                var value = key === 'lowend' ? raw === '1'
+                    : key === 'scale' || key === 'fps' || key === 'dprCap' ? Number(raw) : raw;
+                var changed = api.set(key, value);
+                if (changed && key === 'backend') {
+                    foot.textContent = '渲染后端已变更，正在重新加载以重建 WebGL 上下文…';
+                    foot.classList.add('show');
+                    setTimeout(function () { window.location.reload(); }, 600);
+                    return;
+                }
+                if (changed && key === 'lowend') {
+                    foot.textContent = '低配省电模式将在页面重新加载后生效。';
+                    foot.classList.add('show');
+                } else if (changed) {
+                    foot.classList.remove('show');
+                }
+                if (changed && (key === 'scale' || key === 'dprCap')) {
+                    // 立刻让 gl.js 的 resize 逻辑重算 canvas 尺寸并通知 wasm。
+                    if (typeof window.syncCanvasSize === 'function') {
+                        try { window.syncCanvasSize(); } catch (err) {}
+                    }
+                    window.dispatchEvent(new Event('resize'));
+                }
+                refresh();
+            });
+
+            // 能力探测是异步的，结果回来后刷新面板文字。
+            window.__phiraRenderChanged = function () {
+                if (panel.classList.contains('show')) refresh();
+            };
+            refresh();
         })();
     </script>
 
@@ -330,12 +586,18 @@
     <script>
         // 暴露给 wasm-bindgen 生成的加载代码，合并进它的 imports.env。
         // gl.js 中少量 GL 符号可能缺失，用 Proxy 提供空函数兜底（与 gl.js 自带 stub 行为一致）。
+        // 缺符号的 stub 只创建一次：某些缺失函数每帧都会被调用，之前每次都新建
+        // 闭包并 console.warn，在慢设备上光日志就能吃掉好几毫秒。
+        var __envStubs = Object.create(null);
         window.__miniquad_env = new Proxy(importObject.env, {
             get: function (target, key) {
                 if (key in target) return target[key];
                 if (typeof key === 'string') {
-                    console.warn('missing miniquad env import: ' + key + ' (using stub)');
-                    return function () {};
+                    if (!__envStubs[key]) {
+                        __envStubs[key] = function () {};
+                        console.warn('missing miniquad env import: ' + key + ' (using stub)');
+                    }
+                    return __envStubs[key];
                 }
                 return undefined;
             }
@@ -516,6 +778,14 @@
             // WebGLRenderingContext.prototype 是抓不到的，必须覆盖 context 实例上的属性。
             let __drawTotal = 0;
             window.__phiraDrawTotal = function () { return __drawTotal; };
+            // 这个计数器只在加载阶段有用；每帧几十上百次绘制都过一层 JS 包装
+            // 会实打实拖慢游戏。首帧出现后立刻还原成原生方法。
+            const __glWrapped = [];
+            window.__phiraStopDrawCounter = function () {
+                for (const w of __glWrapped) w.obj[w.name] = w.orig;
+                __glWrapped.length = 0;
+                window.__phiraDrawTotal = function () { return __drawTotal; };
+            };
             (function () {
                 const cv = document.querySelector('canvas');
                 // 同一个 canvas 上重复 getContext 会拿到同一个已存在的 context，不会重建
@@ -523,8 +793,9 @@
                 if (!g) return;
                 ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'].forEach(function (name) {
                     if (typeof g[name] !== 'function') return;
-                    const orig = g[name].bind(g);
-                    g[name] = function () { __drawTotal++; return orig.apply(null, arguments); };
+                    const orig = g[name];
+                    __glWrapped.push({ obj: g, name: name, orig: orig });
+                    g[name] = function () { __drawTotal++; return orig.apply(this, arguments); };
                 });
             })();
 
@@ -548,6 +819,8 @@
                     // 连续两帧都有绘制，认为画面已经稳定出现
                     if (frames >= 2 || performance.now() - t0 > 30000) {
                         loadingEl.classList.add('hide');
+                        // 加载完成：移除每帧绘制计数包装，把 JS 开销还给游戏。
+                        window.__phiraStopDrawCounter();
                         return;
                     }
                     window.requestAnimationFrame(tick);

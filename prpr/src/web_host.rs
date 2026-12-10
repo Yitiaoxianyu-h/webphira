@@ -16,6 +16,11 @@ mod imp {
         fn host_take_file_data(out: *mut u8, cap: usize) -> i32;
         fn host_open_url(ptr: *const u8, len: usize);
         fn host_set_fullscreen_btn(visible: i32);
+        // 页面右下角性能面板的设置（web/render.js -> web/host.js）
+        fn host_render_scale() -> f32;
+        fn host_render_backend() -> i32;
+        fn host_render_fps_cap() -> i32;
+        fn host_render_lowend() -> i32;
         fn host_mp_open(addr_ptr: *const u8, addr_len: usize, init_ptr: *const u8, init_len: usize);
         fn host_mp_set_init(ptr: *const u8, len: usize);
         fn host_mp_status() -> i32;
@@ -63,6 +68,27 @@ mod imp {
     /// 认这个手势。直接由 HTML 按钮响应点击最稳。
     pub fn set_fullscreen_btn(visible: bool) {
         unsafe { host_set_fullscreen_btn(visible as i32) }
+    }
+
+    /// 渲染分辨率倍率（1.0 = 设备原生像素）。gl.js 已据此调整 canvas 尺寸，
+    /// Rust 侧主要用于按实际负载决定字体/特效的预算。
+    pub fn render_scale() -> f32 {
+        unsafe { host_render_scale() }
+    }
+
+    /// 0 = 自动, 1 = Vulkan/高性能（WebGL2）, 2 = WebGL/兼容。
+    pub fn render_backend() -> i32 {
+        unsafe { host_render_backend() }
+    }
+
+    /// 0 = 跟随屏幕, 其余为帧率上限。
+    pub fn render_fps_cap() -> i32 {
+        unsafe { host_render_fps_cap() }
+    }
+
+    /// 低配省电模式：跳过粒子、FXAA、后期特效与 MSAA。
+    pub fn render_lowend() -> bool {
+        unsafe { host_render_lowend() != 0 }
     }
 
     /// Asks the browser to open a file picker for the given request id.
@@ -137,8 +163,8 @@ mod imp {
 
 #[cfg(target_arch = "wasm32")]
 pub use imp::{
-    log, mp_close, mp_error, mp_open, mp_recv, mp_send, mp_set_init, mp_status, now, open_url,
-    pick_file, poll_prompt, prompt_async, set_fullscreen_btn, take_picked_file,
+    log, mp_close, mp_error, mp_open, mp_recv, mp_send, mp_set_init, mp_status, now, open_url, pick_file, poll_prompt, prompt_async, render_backend,
+    render_fps_cap, render_lowend, render_scale, set_fullscreen_btn, take_picked_file,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -157,6 +183,26 @@ pub fn prompt_async(_default: &str) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn set_fullscreen_btn(_visible: bool) {}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_scale() -> f32 {
+    1.
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_backend() -> i32 {
+    0
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_fps_cap() -> i32 {
+    0
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn render_lowend() -> bool {
+    false
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 pub fn poll_prompt() -> Option<Option<String>> {

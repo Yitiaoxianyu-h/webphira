@@ -86,6 +86,33 @@
         }
     }
 
+    // 页面右下角性能面板的选项（render.js 负责持久化，这里只是同步读取）。
+    function renderOpts() {
+        return window.__phiraRender || null;
+    }
+
+    function host_render_scale() {
+        var r = renderOpts();
+        return r ? r.scale() : 1;
+    }
+
+    function host_render_backend() {
+        var r = renderOpts();
+        if (!r) return 0;
+        var b = r.backend();
+        return b === "vulkan" ? 1 : b === "webgl" ? 2 : 0;
+    }
+
+    function host_render_fps_cap() {
+        var r = renderOpts();
+        return r ? r.fps() : 0;
+    }
+
+    function host_render_lowend() {
+        var r = renderOpts();
+        return r && r.lowend() ? 1 : 0;
+    }
+
     // 异步输入框：用页面内的 HTML 覆盖层代替 window.prompt。
     // 注意：部分浏览器/环境不支持 window.prompt（会抛 "prompt() is not supported"），
     // 而且同步 prompt 会在 miniquad 事件回调里重入 wasm，导致 RefCell 重复借用 panic。
@@ -630,6 +657,10 @@
         host_random: host_random,
         host_open_url: host_open_url,
         host_set_fullscreen_btn: host_set_fullscreen_btn,
+        host_render_scale: host_render_scale,
+        host_render_backend: host_render_backend,
+        host_render_fps_cap: host_render_fps_cap,
+        host_render_lowend: host_render_lowend,
         host_prompt: host_prompt_result,
         host_prompt_start: host_prompt_start,
         host_prompt_poll: host_prompt_poll,

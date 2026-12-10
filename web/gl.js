@@ -18,7 +18,13 @@ const canvas = document.querySelector("#glcanvas");
 // WebGL1 下它们不存在，会被下面的 fake-import 兜底成空函数（静默 no-op），
 // 结果就是谱面画进一个不存在的缓冲、blit 不生效 → 谱面纯黑 + UI/打击特效永久堆叠不消失。
 // 所以下面在 env 里补齐了这些函数，并为 WebGL1 写了降级实现。
-const gl = (/[?&]gl2=1/.test(location.search) ? canvas.getContext("webgl2") : null) || canvas.getContext("webgl");
+// 渲染选项由 render.js 在 gl.js 之前加载；未加载时回退到原来的行为。
+// 「Vulkan / 高性能」模式强制优先 WebGL2（浏览器上的现代低开销路径，Windows/Linux
+// 通常由 ANGLE 的 Vulkan/D3D12 后端驱动），并请求高性能 GPU、关闭抗锯齿。
+const _renderOpts = window.__phiraRender;
+const _glAttrs = _renderOpts ? _renderOpts.glAttrs() : { alpha: false, antialias: false, depth: true };
+const _wantGl2 = /[?&]gl2=1/.test(location.search) || (_renderOpts && _renderOpts.useWebGL2());
+const gl = (_wantGl2 ? canvas.getContext("webgl2", _glAttrs) : null) || canvas.getContext("webgl", _glAttrs);
 const isWebGL2 = !!(typeof WebGL2RenderingContext !== "undefined" && gl && gl instanceof WebGL2RenderingContext);
 if (gl === null) {
     alert("Unable to initialize WebGL. Your browser or machine may not support it.");
@@ -679,13 +685,18 @@ function into_sapp_keycode(key_code) {
 }
 
 function dpi_scale()  {
+    var scale = 1.0;
+    var r = window.__phiraRender;
     if (high_dpi) {
-        // 按设备真实像素密度渲染：任何分辨率 / 系统缩放比例的屏幕都输出满分辨率画面。
-        // （之前限制到 1.5 是为了帧率，但会让 2x/3x 屏明显发糊，已移除。）
-        return window.devicePixelRatio || 1.0;
+        // 按设备真实像素密度渲染；同时尊重页面设置里的 DPR 上限和渲染倍率。
+        // 低配设备把倍率降到 0.7 时，填充率直接少一半，FPS 提升非常明显。
+        var dpr = window.devicePixelRatio || 1.0;
+        if (r) dpr = Math.min(dpr, r.dprCap());
+        scale = dpr * (r ? r.scale() : 1.0);
     } else {
-        return 1.0;
+        scale = r ? r.scale() : 1.0;
     }
+    return Math.max(0.4, scale);
 }
 
 function texture_size(internalFormat, width, height) {
