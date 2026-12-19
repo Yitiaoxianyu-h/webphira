@@ -19,8 +19,8 @@ const canvas = document.querySelector("#glcanvas");
 // 结果就是谱面画进一个不存在的缓冲、blit 不生效 → 谱面纯黑 + UI/打击特效永久堆叠不消失。
 // 所以下面在 env 里补齐了这些函数，并为 WebGL1 写了降级实现。
 // 渲染选项由 render.js 在 gl.js 之前加载；未加载时回退到原来的行为。
-// 「Vulkan / 高性能」模式强制优先 WebGL2（浏览器上的现代低开销路径，Windows/Linux
-// 通常由 ANGLE 的 Vulkan/D3D12 后端驱动），并请求高性能 GPU、关闭抗锯齿。
+// 「Vulkan / 高性能」模式强制优先 WebGL2（浏览器上的现代低开销路径），
+// 并请求高性能 GPU、关闭抗锯齿。
 const _renderOpts = window.__phiraRender;
 const _glAttrs = _renderOpts ? _renderOpts.glAttrs() : { alpha: false, antialias: false, depth: true };
 const _wantGl2 = /[?&]gl2=1/.test(location.search) || (_renderOpts && _renderOpts.useWebGL2());
@@ -86,7 +86,7 @@ var wasm_memory;
 var high_dpi = false;
 
 canvas.focus();
-// 触屏上禁用浏览器默认手势，否则 touchmove 会被页面滚动/缩放吞掉
+// 触屏上必须禁用浏览器的默认手势（滚动/缩放），否则 touchmove 会被当成页面手势吞掉
 canvas.style.touchAction = "none";
 canvas.style.msTouchAction = "none";
 
@@ -217,7 +217,7 @@ function stringToUTF8(str, heap, outIdx, maxBytesToWrite) {
     for (var i = 0; i < str.length; ++i) {
         // Gotcha: charCodeAt returns a 16-bit word that is a UTF-16 encoded code unit, not a Unicode code point of the character! So decode UTF16->UTF32->UTF8.
         // See http://unicode.org/faq/utf_bom.html#utf16-3
-        // For UTF8 byte structure, see http://en.wikipedia.org/wiki/UTF-8#Description and https://www.ietf.org/rfc/rfc2279.txt and https://tools.ietf.org/html/rfc3629
+        // For UTF8 byte structure, see http://en.wikipedia.org/wiki/UTF-8#Description and https://tools.ietf.org/rfc/rfc2279.txt and https://tools.ietf.org/html/rfc3629
         var u = str.charCodeAt(i); // possibly a lead surrogate
         if (u >= 0xD800 && u <= 0xDFFF) {
             var u1 = str.charCodeAt(++i);
@@ -538,6 +538,16 @@ function animation() {
     if ((window.__phiraFrameNo = (window.__phiraFrameNo || 0) + 1) % 15 === 0) {
         try { syncCanvasSize(); } catch (e) {}
     }
+    // 运行状态快照，供 ?debug=1 的浮层显示（排查移动端渲染问题用）
+    var d = window.__phiraDiag || (window.__phiraDiag = {});
+    d.frames = window.__phiraFrameNo;
+    d.cw = canvas.width;
+    d.ch = canvas.height;
+    d.cssW = canvas.clientWidth;
+    d.cssH = canvas.clientHeight;
+    d.dpr = window.devicePixelRatio;
+    d.scale = dpi_scale();
+    d.time = performance.now();
     window.requestAnimationFrame(animation);
 }
 
@@ -688,7 +698,7 @@ function dpi_scale()  {
     var scale = 1.0;
     var r = window.__phiraRender;
     if (high_dpi) {
-        // 按设备真实像素密度渲染；同时尊重页面设置里的 DPR 上限和渲染倍率。
+        // 按设备真实像素密度渲染；同时尊重性能面板里的 DPR 上限和渲染倍率。
         // 低配设备把倍率降到 0.7 时，填充率直接少一半，FPS 提升非常明显。
         var dpr = window.devicePixelRatio || 1.0;
         if (r) dpr = Math.min(dpr, r.dprCap());
@@ -717,7 +727,8 @@ function mouse_relative_position(clientX, clientY) {
 
     // 必须用「canvas 实际像素 / CSS 像素」这个真实比例，而不是想当然的
     // dpi_scale()。当画布尺寸与布局尺寸不同步时（移动端旋转/全屏/地址栏
-    // 伸缩），用 dpi_scale 会让点击位置整体偏移。
+    // 伸缩），用 dpi_scale 会让点击位置整体偏移，表现为点不到、特效堆在
+    // 错误的位置。
     var sx = targetRect.width > 0 ? canvas.width / targetRect.width : dpi_scale();
     var sy = targetRect.height > 0 ? canvas.height / targetRect.height : dpi_scale();
 
@@ -1450,13 +1461,26 @@ var importObject = {
             // 统一由 installSizeWatchers 监听多种事件并多次补同步。
             installSizeWatchers();
             window.onresize = syncCanvasSize;
+
+            // 页面里的 HTML 输入控件（登录框 / 输入覆盖层）需要浏览器原生的
+            // 复制粘贴行为。下面这几个 window 级剪贴板处理器是给游戏本体用的，
+            // 之前无条件 preventDefault，会把输入框里的粘贴也一起吃掉 ——
+            // 表现就是「自己的输入框里粘不进去东西」。事件目标是输入控件时直接放行。
+            function isPageTypingTarget(el) {
+                if (!el) return false;
+                var tag = (el.tagName || "").toUpperCase();
+                return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable === true;
+            }
+
             window.addEventListener("copy", function(e) {
+                if (isPageTypingTarget(e.target)) return;
                 if (clipboard != null) {
                     e.clipboardData.setData('text/plain', clipboard);
                     e.preventDefault();
                 }
             });
             window.addEventListener("cut", function(e) {
+                if (isPageTypingTarget(e.target)) return;
                 if (clipboard != null) {
                     e.clipboardData.setData('text/plain', clipboard);
                     e.preventDefault();
@@ -1464,6 +1488,7 @@ var importObject = {
             });
 
             window.addEventListener("paste", function(e) {
+                if (isPageTypingTarget(e.target)) return;
                 e.stopPropagation();
                 e.preventDefault();
                 var clipboardData = e.clipboardData || window.clipboardData;
@@ -1508,41 +1533,82 @@ var importObject = {
             window.requestAnimationFrame(animation);
         },
 
+// 截取 gl.js 中的 fs_load_file 部分进行替换
         fs_load_file: function (ptr, len) {
             var url = UTF8ToString(ptr, len);
             var file_id = FS.unique_id;
             FS.unique_id += 1;
-            // 绝对跨域地址（官方文件 CDN）没有 CORS 头，走 phira1 代理；
-            // 相对路径仍走无扩展名出口 /__res（避免 IDM 按 .ogg/.ttf 拦截）
-            var urls;
-            if (/^https?:\/\//i.test(url)) {
-                urls = ["https://phira1.xytools.qzz.io/index.php?url=" + encodeURIComponent(url)];
+
+            // 归一化路径：去掉 ./、前导 / 和重复斜杠，避免缓存命中失败
+            var safeUrl = url.replace(/^\.\//, '').replace(/^\/+/, '').replace(/\/{2,}/g, '/');
+            var basename = safeUrl.split('/').pop();
+
+            // 缓存里存的是「原路径 / assets/ / respack/ / 裸名」这几种形态，都试一遍。
+            // 特别注意：wasm 里音效路径是 respack/click.ogg，但本站把它们放在
+            // assets/ 根目录（assets/respack/ 下只有 png），所以必须带上
+            // 「assets/ + 裸名」这一候选，否则会先打到 404 再回退。
+            var candidates;
+            if (safeUrl.indexOf('assets/') === 0) {
+                candidates = [safeUrl, safeUrl.slice('assets/'.length), 'assets/' + basename, basename];
+            } else if (safeUrl.indexOf('respack/') === 0) {
+                candidates = [safeUrl, safeUrl.slice('respack/'.length), 'assets/' + safeUrl, 'assets/' + basename, basename];
             } else {
-                var clean = url.replace(/^\.\//, "").replace(/^\/+/, "").replace(/\/{2,}/g, "/");
-                var candidates = [clean];
-                if (clean.indexOf("assets/") === 0 || clean.indexOf("respack/") === 0) {
-                    candidates.push(clean.slice(clean.indexOf("/") + 1));
-                } else {
-                    candidates.push("assets/" + clean);
-                    candidates.push("respack/" + clean);
+                candidates = [safeUrl, 'assets/' + safeUrl, 'respack/' + safeUrl, 'assets/' + basename];
+            }
+
+            // 【修改点】：优先从预加载的内存缓存中读取
+            if (window.__phiraAssetCache) {
+                var arrayBuffer = null;
+                for (var ci = 0; ci < candidates.length; ci++) {
+                    if (window.__phiraAssetCache.has(candidates[ci])) {
+                        arrayBuffer = window.__phiraAssetCache.get(candidates[ci]);
+                        break;
+                    }
                 }
-                urls = candidates.map(function (p) { return "/__res?p=" + encodeURIComponent(p); });
+
+                if (arrayBuffer) {
+                    FS.loaded_files[file_id] = new Uint8Array(arrayBuffer);
+                    // 必须异步回调，否则会导致 WASM 内部的重入崩溃
+                    setTimeout(function() {
+                        wasm_exports.file_loaded(file_id);
+                    }, 0);
+                    return file_id;
+                }
+            }
+
+            // 如果缓存里没有，走 XHR 兜底（比如漏抓了或动态加载的文件）
+            // 静态资源一律从本站（EO 静态托管）同源获取；
+            // X-Requested-With 让 IDM 之类下载管理器把它识别为 XHR 而不是下载文件。
+            // 跨域资源（官方文件 CDN 等，没有 CORS 头）XHR 直连必失败，改走 phira1 代理。
+            var xhrUrls;
+            if (/^https?:\/\//i.test(safeUrl)) {
+                var targetOrigin = null;
+                try { targetOrigin = new URL(safeUrl).origin; } catch (e) {}
+                if (targetOrigin && targetOrigin !== location.origin) {
+                    xhrUrls = ['https://phira1.xytools.qzz.io/index.php?url=' + encodeURIComponent(safeUrl)];
+                } else {
+                    xhrUrls = [safeUrl];
+                }
+            } else {
+                // 依次尝试「原路径 → assets/ → respack/」，命中即停
+                xhrUrls = candidates;
             }
 
             var urlIdx = 0;
             function requestFile() {
+                var xhrUrl = xhrUrls[urlIdx];
                 var xhr = new XMLHttpRequest();
-                xhr.open('GET', urls[urlIdx], true);
+                xhr.open('GET', xhrUrl, true);
                 xhr.responseType = 'arraybuffer';
-                // 标记为 XHR 请求，避免下载管理器把资源当成文件下载拦截
                 try { xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest'); } catch (e) {}
 
                 xhr.onreadystatechange = function() {
                     if (this.readyState !== 4) return;
                     if (this.status === 200) {
-                        FS.loaded_files[file_id] = new Uint8Array(this.response);
+                        var uInt8Array = new Uint8Array(this.response);
+                        FS.loaded_files[file_id] = uInt8Array;
                         wasm_exports.file_loaded(file_id);
-                    } else if (urlIdx + 1 < urls.length) {
+                    } else if (urlIdx + 1 < xhrUrls.length) {
                         urlIdx += 1;
                         setTimeout(requestFile, 120);
                     } else {

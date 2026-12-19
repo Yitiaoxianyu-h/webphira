@@ -5,144 +5,46 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Phira Web</title>
     <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            height: 100dvh;
-            background: #000;
-            overflow: hidden;
-        }
-
-        #glcanvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-            background: #000;
-            outline: none;
-            touch-action: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-
-        /* ---------- 首屏加载界面 ---------- */
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh; background: #000; overflow: hidden; }
+        #glcanvas { display: block; width: 100%; height: 100%; background: #000; outline: none; touch-action: none; -webkit-user-select: none; user-select: none; }
         #loading {
-            position: fixed;
-            inset: 0;
-            z-index: 200;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 20px;
+            position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 20px;
             background: radial-gradient(120% 120% at 50% 0%, #1b1030 0%, #0a0713 55%, #05040a 100%);
-            color: #e8e4f5;
-            font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-            opacity: 1;
-            transition: opacity .45s ease;
+            color: #e8e4f5; font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+            opacity: 1; transition: opacity .45s ease;
         }
-        #loading.hide {
-            opacity: 0;
-            pointer-events: none;
-        }
+        #loading.hide { opacity: 0; pointer-events: none; }
         #loading .logo {
-            font-size: 46px;
-            font-weight: 800;
-            letter-spacing: .34em;
-            text-indent: .34em;
+            font-size: 46px; font-weight: 800; letter-spacing: .34em; text-indent: .34em;
             background: linear-gradient(90deg, #b388ff, #7c4dff 45%, #4dd0e1);
-            -webkit-background-clip: text;
-            background-clip: text;
-            color: transparent;
+            -webkit-background-clip: text; background-clip: text; color: transparent;
         }
-        #loading .bar {
-            width: min(440px, 70vw);
-            height: 10px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, .10);
-            overflow: hidden;
-        }
+        #loading .bar { width: min(440px, 70vw); height: 10px; border-radius: 999px; background: rgba(255, 255, 255, .10); overflow: hidden; }
         #loading .fill {
-            height: 100%;
-            width: 0%;
-            border-radius: 999px;
+            height: 100%; width: 0%; border-radius: 999px;
             background: linear-gradient(90deg, #7c4dff, #b388ff);
-            box-shadow: 0 0 14px rgba(124, 77, 255, .65);
-            transition: width .18s ease;
+            box-shadow: 0 0 14px rgba(124, 77, 255, .65); transition: width .18s ease;
         }
-        #loading .fill.indeterminate {
-            width: 42% !important;
-            animation: ld-slide 1.15s ease-in-out infinite;
-        }
-        @keyframes ld-slide {
-            0%   { margin-left: -42%; }
-            100% { margin-left: 100%; }
-        }
-        #loading .info {
-            width: min(440px, 70vw);
-            display: flex;
-            justify-content: space-between;
-            font-size: 14px;
-            color: #b9b2d6;
-            font-variant-numeric: tabular-nums;
-        }
-        #loading .hint {
-            font-size: 13px;
-            color: #8d86ab;
-        }
-
-        /* ---------- 大厅里的全屏切换按钮 ---------- */
-        /* 由 wasm 侧（MainScene）通知显隐：只在游戏大厅出现。 */
+        #loading .fill.indeterminate { width: 42% !important; animation: ld-slide 1.15s ease-in-out infinite; }
+        @keyframes ld-slide { 0% { margin-left: -42%; } 100% { margin-left: 100%; } }
+        #loading .info { width: min(440px, 70vw); display: flex; justify-content: space-between; font-size: 14px; color: #b9b2d6; font-variant-numeric: tabular-nums; }
+        #loading .hint { font-size: 13px; color: #8d86ab; }
         #fsBtn {
-            position: fixed;
-            bottom: 14px;
-            left: 14px;
-            z-index: 150;
-            width: 44px;
-            height: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-            border: 1px solid rgba(255, 255, 255, .18);
-            border-radius: 12px;
-            background: rgba(20, 16, 34, .55);
-            -webkit-backdrop-filter: blur(8px);
-            backdrop-filter: blur(8px);
-            color: #e8e4f5;
-            cursor: pointer;
-            opacity: 0;
-            transform: translateY(6px);
-            pointer-events: none;
+            position: fixed; bottom: 14px; left: 14px; z-index: 150; width: 44px; height: 44px;
+            display: flex; align-items: center; justify-content: center; padding: 0;
+            border: 1px solid rgba(255, 255, 255, .18); border-radius: 12px; background: rgba(20, 16, 34, .55);
+            -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #e8e4f5; cursor: pointer;
+            opacity: 0; transform: translateY(6px); pointer-events: none;
             transition: opacity .28s ease, transform .28s ease, background .2s ease, border-color .2s ease;
         }
-        #fsBtn.show {
-            opacity: 1;
-            transform: none;
-            pointer-events: auto;
-        }
-        #fsBtn:hover {
-            background: rgba(124, 77, 255, .5);
-            border-color: rgba(179, 136, 255, .65);
-        }
-        #fsBtn:active {
-            transform: scale(.94);
-        }
-        #fsBtn svg {
-            width: 22px;
-            height: 22px;
-            display: block;
-        }
-        #fsBtn .icon-exit {
-            display: none;
-        }
-        #fsBtn.is-fullscreen .icon-enter {
-            display: none;
-        }
-        #fsBtn.is-fullscreen .icon-exit {
-            display: block;
-        }
+        #fsBtn.show { opacity: 1; transform: none; pointer-events: auto; }
+        #fsBtn:hover { background: rgba(124, 77, 255, .5); border-color: rgba(179, 136, 255, .65); }
+        #fsBtn:active { transform: scale(.94); }
+        #fsBtn svg { width: 22px; height: 22px; display: block; }
+        #fsBtn .icon-exit { display: none; }
+        #fsBtn.is-fullscreen .icon-enter { display: none; }
+        #fsBtn.is-fullscreen .icon-exit { display: block; }
 
         /* ---------- 右下角：性能 / 渲染设置 ---------- */
         #perfBtn {
@@ -276,24 +178,17 @@
 </head>
 <body>
     <canvas id="glcanvas" tabindex="1"></canvas>
-
     <div id="loading">
         <div class="logo">PHIRA</div>
         <div class="bar"><div class="fill" id="ldFill"></div></div>
         <div class="info"><span id="ldPct">0%</span><span id="ldEta"></span></div>
         <div class="hint" id="ldHint">正在下载游戏资源…</div>
     </div>
-
-    <!-- 大厅里的全屏切换按钮：由 wasm 侧通知显隐（见 host.js 的 host_set_fullscreen_btn）。
-         放在 HTML 里而不是游戏自绘 UI，是因为全屏 API 要求调用处于真实的用户手势中，
-         经 wasm 转手的点击事件不一定还被浏览器认作手势。 -->
     <button id="fsBtn" type="button" aria-label="进入全屏" title="进入全屏">
-        <svg class="icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="icon-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
         </svg>
-        <svg class="icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg class="icon-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>
         </svg>
     </button>
@@ -347,52 +242,35 @@
         <div class="perf-info" id="perfInfo">正在检测 GPU…</div>
         <div class="perf-foot" id="perfFoot">渲染后端已变更，正在重新加载以重建 WebGL 上下文…</div>
     </div>
+    <pre id="errbox" style="position:fixed;left:0;top:0;max-width:100vw;max-height:60vh;overflow:auto;display:none;margin:0;padding:8px 10px;background:rgba(0,0,0,.82);color:#ff6b6b;font:12px/1.45 monospace;white-space:pre-wrap;z-index:300;pointer-events:none"></pre>
 
     <script>
-        // 全屏切换按钮的点击与状态同步。
         (function () {
             var btn = document.getElementById('fsBtn');
             if (!btn) return;
-
             function fullscreenElement() {
-                return document.fullscreenElement
-                    || document.webkitFullscreenElement
-                    || document.msFullscreenElement
-                    || null;
+                return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement || null;
             }
-
             function syncIcon() {
                 var on = !!fullscreenElement();
                 btn.classList.toggle('is-fullscreen', on);
                 var label = on ? '退出全屏' : '进入全屏';
-                btn.setAttribute('aria-label', label);
-                btn.title = label;
+                btn.setAttribute('aria-label', label); btn.title = label;
             }
-
-            // wasm 侧通过 host_set_fullscreen_btn 设置这个标记
             window.__phiraFullscreenBtn = false;
-            window.__phiraSyncFullscreenBtn = function () {
-                btn.classList.toggle('show', !!window.__phiraFullscreenBtn);
-            };
-
+            window.__phiraSyncFullscreenBtn = function () { btn.classList.toggle('show', !!window.__phiraFullscreenBtn); };
             btn.addEventListener('click', function () {
                 var p;
                 if (fullscreenElement()) {
-                    var exit = document.exitFullscreen
-                        || document.webkitExitFullscreen
-                        || document.msExitFullscreen;
+                    var exit = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
                     if (exit) p = exit.call(document);
                 } else {
                     var el = document.documentElement;
-                    var req = el.requestFullscreen
-                        || el.webkitRequestFullscreen
-                        || el.msRequestFullscreen;
+                    var req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
                     if (req) p = req.call(el);
                 }
-                // 请求被浏览器拒绝时（例如非用户手势触发）不弹错误，静默忽略即可
                 if (p && p.catch) p.catch(function () {});
             });
-
             ['fullscreenchange', 'webkitfullscreenchange', 'msfullscreenchange'].forEach(function (name) {
                 document.addEventListener(name, syncIcon);
             });
@@ -401,10 +279,10 @@
     </script>
 
     <!-- 渲染性能设置：必须在下面齿轮面板脚本与 gl.js 之前加载 -->
-    <script src="./render.js"></script>
+    <script src="./render.js?v=25"></script>
 
     <script>
-        // 右下角性能面板。所有选项由 web/render.js 管理并持久化在 localStorage。
+        // 右下角性能面板。所有选项由 render.js 管理并持久化在 localStorage。
         (function () {
             var api = window.__phiraRender;
             var btn = document.getElementById('perfBtn');
@@ -506,108 +384,204 @@
         })();
     </script>
 
-    <pre id="errbox" style="position:fixed;left:0;top:0;max-width:100vw;max-height:60vh;overflow:auto;display:none;margin:0;padding:8px 10px;background:rgba(0,0,0,.82);color:#ff6b6b;font:12px/1.45 monospace;white-space:pre-wrap;z-index:300;pointer-events:none"></pre>
+    <script>
+        // 多人联机隧道网关（PHP 后端所在的域名，与游戏页面不同域）。
+        // host.js 用它对 /__mp/open、/__mp/send、/__mp/tunnel 发起请求。
+        window.__phiraMpBase = 'https://phira1.xytools.qzz.io';
+    </script>
 
     <script>
-        // 捕获加载/运行错误，便于在无人值守时排查
-        window.__err = '';
-        window.__log = '';
+        window.__err = ''; window.__log = '';
         (function () {
             ['log', 'info', 'warn', 'error'].forEach(function (level) {
                 var original = console[level];
                 console[level] = function () {
                     var args = Array.prototype.slice.call(arguments);
-                    var text = args.map(function (a) {
-                        try { return typeof a === 'string' ? a : JSON.stringify(a); } catch (e) { return String(a); }
-                    }).join(' ');
+                    var text = args.map(function (a) { try { return typeof a === 'string' ? a : JSON.stringify(a); } catch (e) { return String(a); } }).join(' ');
                     window.__log += '[' + level + '] ' + text + '\n';
-                    // console.error 也直接上屏：wasm 侧的 panic hook 用 console_error
-                    // 输出 `PANIC: <消息> @ <文件:行:列>`，这样不用开控制台就能看到。
                     if (level === 'error') reportErr(text);
                     original.apply(console, args);
                 };
             });
         })();
 
-        // 跨域请求走本地同源代理，绕过浏览器 CORS 限制（谱面预览/下载需要）。
+        // 跨域请求分流：本来就有 CORS 头的接口直连（不多绕一跳），
+        // 只有确认没有 CORS 的目标才硬走 phira1 代理；其余直连失败再回退到代理。
         (function () {
             if (window.__phiraFetchPatched) return;
             window.__phiraFetchPatched = true;
             var originalFetch = window.fetch.bind(window);
+            var PHIRA_PROXY_ORIGIN = 'https://phira1.xytools.qzz.io';
+            var PHIRA_PROXY = PHIRA_PROXY_ORIGIN + '/index.php?url=';
+
+            // 已知没有 Access-Control-Allow-Origin 的目标：必须走代理
+            function mustProxy(u) {
+                // 文件 CDN，响应里没有 CORS 头
+                if (/^phira-cdn\.5wyxi\.com$/i.test(u.hostname)) return true;
+                // 文件下载入口会 303 跳到上面的 CDN，直连必然被 CORS 拦
+                if (/^phira\.5wyxi\.com$/i.test(u.hostname) && u.pathname.indexOf('/files/') === 0) return true;
+                return false;
+            }
+
+            function proxiedUrlOf(url) {
+                return PHIRA_PROXY + encodeURIComponent(url);
+            }
+
+            // Request 对象转成指向代理的 Request（保持 method/headers/body/signal）
+            function rebuildForProxy(req, proxiedUrl) {
+                var opt = {
+                    method: req.method,
+                    headers: req.headers,
+                    mode: 'cors',
+                    credentials: 'omit',
+                    redirect: 'follow',
+                    cache: req.cache,
+                    referrer: req.referrer,
+                    referrerPolicy: req.referrerPolicy,
+                    integrity: req.integrity,
+                    keepalive: req.keepalive,
+                    signal: req.signal,
+                };
+                if (req.body) {
+                    opt.body = req.body;
+                    opt.duplex = 'half';
+                }
+                return new Request(proxiedUrl, opt);
+            }
+
+            function withProxy(url, init) {
+                var opt = init ? Object.assign({}, init) : {};
+                opt.mode = 'cors';
+                opt.credentials = 'omit';
+                return originalFetch(url, opt);
+            }
+
+            function markedFetch(input, init) {
+                try {
+                    var headers;
+                    if (typeof input === 'string' || input instanceof URL) {
+                        headers = new Headers(init && init.headers ? init.headers : undefined);
+                        headers.set('X-Requested-With', 'XMLHttpRequest');
+                        var opt = Object.assign({}, init || {});
+                        opt.headers = headers;
+                        return originalFetch(input, opt);
+                    }
+                    if (input instanceof Request) {
+                        // 必须同步重建 Request：异步重建会导致 wasm-bindgen 的函数表项被回收
+                        headers = new Headers(input.headers);
+                        headers.set('X-Requested-With', 'XMLHttpRequest');
+                        return originalFetch(new Request(input, { headers: headers }));
+                    }
+                } catch (e) {}
+                return originalFetch(input, init);
+            }
+
             window.fetch = function (input, init) {
                 try {
                     var url = typeof input === 'string' ? input : (input && input.url);
-                    if (url && /^https?:\/\//i.test(url) && url.indexOf(location.origin) !== 0) {
-                        var proxied = '/__proxy?url=' + encodeURIComponent(url);
-                        if (typeof input === 'string') {
-                            return originalFetch(proxied, init);
-                        }
-                        // 不能直接 `new Request(proxied, input)`：浏览器会把这种请求判为
-                        // 网络错误（TypeError: Failed to fetch）。这里逐个复制属性，
-                        // 并用 clone().arrayBuffer() 取出请求体（POST 登录需要）。
-                        var method = input.method;
-                        var headers = input.headers;
-                        var bodyPromise = input.body ? input.clone().arrayBuffer() : Promise.resolve(null);
-                        return bodyPromise.then(function (buf) {
-                            var opt = {
-                                method: method,
-                                headers: headers,
-                                mode: 'same-origin',
-                                credentials: 'same-origin',
-                                redirect: 'follow',
-                            };
-                            if (buf !== null) opt.body = buf;
-                            return originalFetch(proxied, opt);
+                    if (!url) return originalFetch(input, init);
+                    // 发给代理自身的请求不要再套一层，否则会变成双重代理
+                    if (url.indexOf(PHIRA_PROXY_ORIGIN) === 0) return originalFetch(input, init);
+
+                    var marker = '/__proxy?url=';
+                    var explicitProxy = url.indexOf(marker) !== -1;
+                    var target = null;
+                    if (explicitProxy) {
+                        target = decodeURIComponent(url.split(marker)[1] || '');
+                    } else if (/^https?:\/\//i.test(url) && url.indexOf(location.origin) !== 0) {
+                        target = url;
+                    }
+                    // 相对路径 = 同源静态资源，不代理，但要打 XHR 标记
+                    if (!target) return markedFetch(input, init);
+
+                    var u;
+                    try { u = new URL(target, location.href); } catch (e) { return originalFetch(input, init); }
+                    // 同源（含绝对路径形式）不代理，同样打标记
+                    if (u.origin === location.origin) return markedFetch(input, init);
+
+                    var proxied = proxiedUrlOf(u.href);
+
+                    // 显式 /__proxy 形式或已知无 CORS 的目标：直接走代理
+                    if (explicitProxy || mustProxy(u)) {
+                        if (typeof input === 'string') return withProxy(proxied, init);
+                        return originalFetch(rebuildForProxy(input, proxied));
+                    }
+
+                    // 其余跨域请求：先直连。mustProxy 之外的目标（官方 API）自己带 CORS，
+                    // 直连能成就不该多绕一跳；失败时再回退到代理。
+                    if (typeof input === 'string') {
+                        return originalFetch(input, init).catch(function () {
+                            return withProxy(proxied, init);
                         });
                     }
-                } catch (e) {
-                    // 回退到原始请求
-                }
+
+                    // Request 对象：body 会被直连消费，先 clone 一份留给回退
+                    var retryReq = input.clone();
+                    return originalFetch(input).catch(function () {
+                        return originalFetch(rebuildForProxy(retryReq, proxied));
+                    });
+                } catch (e) {}
                 return originalFetch(input, init);
             };
         })();
 
         function reportErr(msg) {
-            // 同一条错误会被 window.onerror / unhandledrejection / console.error 多渠道
-            // 触发，这里去重，避免面板被同一行刷屏（之前会重复 4 次）。
             if (window.__err.indexOf(msg) !== -1) return;
             window.__err += msg + '\n';
             document.title = 'ERR: ' + msg;
             var box = document.getElementById('errbox');
-            if (box) {
-                box.textContent = window.__err;
-                box.style.display = 'block';
-            }
-            // 出错时收起加载界面，让错误信息可见
+            if (box) { box.textContent = window.__err; box.style.display = 'block'; }
             var ld = document.getElementById('loading');
             if (ld) ld.classList.add('hide');
         }
         window.addEventListener('error', function (e) {
-            var extra = '';
-            if (e.error && e.error.stack) extra = '\nSTACK: ' + e.error.stack;
+            var extra = ''; if (e.error && e.error.stack) extra = '\nSTACK: ' + e.error.stack;
             reportErr('error: ' + (e.message || e.error) + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0) + extra);
         });
         window.addEventListener('unhandledrejection', function (e) {
-            var r = e.reason;
-            var extra = (r && r.stack) ? '\nSTACK: ' + r.stack : '';
+            var r = e.reason; var extra = (r && r.stack) ? '\nSTACK: ' + r.stack : '';
             reportErr('rejection: ' + ((r && (r.stack || r.message)) || r) + extra);
         });
     </script>
 
-    <!-- miniquad 的 WebGL 胶水层，加载时会创建全局 importObject -->
-    <script src="./gl.js"></script>
-    <!-- 浏览器宿主函数（时间、日志、随机数、prompt、文件、localStorage） -->
-    <script src="./host.js"></script>
-    <!-- sasa 的 WebAudio 后端 -->
-    <script src="./sasa_web.js"></script>
-    <!-- 补齐 gl.js 缺失的 WebGL 导入 -->
-    <script src="./gl_extra.js"></script>
+    <!-- 移动端排查浮层：地址栏加 ?debug=1 才显示，展示画布尺寸/DPR/帧率/最后触摸点 -->
+    <pre id="dbgbox" style="position:fixed;right:0;bottom:0;z-index:310;display:none;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#8fe388;font:11px/1.45 monospace;white-space:pre;pointer-events:none"></pre>
+    <script>
+        (function () {
+            if (location.search.indexOf('debug') === -1) return;
+            var box = document.getElementById('dbgbox');
+            if (!box) return;
+            box.style.display = 'block';
+            var lastFrames = 0, lastAt = performance.now(), fps = 0;
+            function pct(v) { return (typeof v === 'number' && isFinite(v)) ? v.toFixed(1) : String(v); }
+            setInterval(function () {
+                var d = window.__phiraDiag || {};
+                var now = performance.now();
+                if (d.frames !== lastFrames) {
+                    var inst = (d.frames - lastFrames) * 1000 / Math.max(1, now - lastAt);
+                    fps = fps ? fps * 0.7 + inst * 0.3 : inst;
+                }
+                lastFrames = d.frames || 0;
+                lastAt = now;
+                var t = window.__lastTouch;
+                box.textContent =
+                    'canvas ' + d.cw + 'x' + d.ch + ' (css ' + d.cssW + 'x' + d.cssH + ')' +
+                    '\ndpr ' + d.dpr + '  scale ' + d.scale + '  fps ' + pct(fps) +
+                    '\nframes ' + d.frames +
+                    '\ntouch ' + (t ? (Math.round(t.clientX) + ',' + Math.round(t.clientY) + ' -> ' + Math.round(t.x) + ',' + Math.round(t.y)) : '-') +
+                    '\nerr ' + ((window.__err || '').split('\n')[0] || '-');
+            }, 400);
+        })();
+    </script>
+
+    <script src="./gl.js?v=25"></script>
+    <script src="./host.js?v=25"></script>
+    <script src="./sasa_web.js?v=24"></script>
+    <script src="./gl_extra.js?v=22"></script>
 
     <script>
-        // 暴露给 wasm-bindgen 生成的加载代码，合并进它的 imports.env。
-        // gl.js 中少量 GL 符号可能缺失，用 Proxy 提供空函数兜底（与 gl.js 自带 stub 行为一致）。
-        // 缺符号的 stub 只创建一次：某些缺失函数每帧都会被调用，之前每次都新建
-        // 闭包并 console.warn，在慢设备上光日志就能吃掉好几毫秒。
+        // 缺符号的 stub 只创建一次：某些缺失函数每帧都会被调用，反复新建闭包
+        // 并 warn 在慢设备上会吃掉好几毫秒。
         var __envStubs = Object.create(null);
         window.__miniquad_env = new Proxy(importObject.env, {
             get: function (target, key) {
@@ -624,18 +598,12 @@
         });
     </script>
 
-    <!-- 把 wasm-bindgen 生成的裸模块名 "env" 映射到空模块；
-         真正的 miniquad/host 导入由 build.ps1 补丁合并进 imports.env。 -->
     <script type="importmap">
-        {
-            "imports": {
-                "env": "./pkg/env.js"
-            }
-        }
+        { "imports": { "env": "./pkg/env.js" } }
     </script>
 
     <script type="module">
-        import init from "./pkg/phira.js";
+        import init from "./pkg/phira.js?v=23";
 
         const ldFill = document.getElementById('ldFill');
         const ldPct = document.getElementById('ldPct');
@@ -696,106 +664,203 @@
             if (!isFinite(sec) || sec <= 0) return '—';
             if (sec < 1) return '不到 1 秒';
             if (sec < 60) return Math.ceil(sec) + ' 秒';
-            const m = Math.floor(sec / 60);
-            const s = Math.round(sec % 60);
+            const m = Math.floor(sec / 60); const s = Math.round(sec % 60);
             return m + ' 分 ' + s + ' 秒';
         }
 
-        // 通过 fetch + ReadableStream 分块下载，实时统计进度、速度与预计剩余时间。
         async function fetchWithProgress(url, label) {
-            const resp = await fetch(url);
+            // 带上 X-Requested-With：让 IDM 等下载管理器把这个请求认作页面内 XHR，
+            // 而不是一个 .wasm 下载任务（EO 静态托管不会发 Content-Disposition: inline）。
+            const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            const total = Number(resp.headers.get('Content-Length')) || 0;
-            if (!resp.body || !resp.body.getReader) {
-                return new Uint8Array(await resp.arrayBuffer());
-            }
-            const reader = resp.body.getReader();
-            const chunks = [];
-            let loaded = 0;
+            const contentEncoding = (resp.headers.get('Content-Encoding') || '').trim().toLowerCase();
+            let total = contentEncoding && contentEncoding !== 'identity'
+                ? 0
+                : Number(resp.headers.get('Content-Length')) || 0;
+            ldFill.classList.toggle('indeterminate', !total);
+            if (!resp.body || !resp.body.getReader) { return new Uint8Array(await resp.arrayBuffer()); }
+            const reader = resp.body.getReader(); const chunks = []; let loaded = 0;
             const t0 = performance.now();
             for (;;) {
                 const { done, value } = await reader.read();
                 if (done) break;
-                chunks.push(value);
-                loaded += value.length;
+                chunks.push(value); loaded += value.length;
+                if (total && loaded > total) {
+                    total = 0;
+                    ldFill.classList.add('indeterminate');
+                }
                 const elapsed = (performance.now() - t0) / 1000;
                 const pct = total ? Math.min(99.5, (loaded / total) * 100) : 0;
-                ldFill.style.width = pct.toFixed(2) + '%';
-                ldPct.textContent = total
-                    ? pct.toFixed(1) + '%  (' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB)'
-                    : (loaded / 1048576).toFixed(1) + ' MB';
+                if (total) ldFill.style.width = pct.toFixed(2) + '%';
+                ldPct.textContent = total ? pct.toFixed(1) + '%  (' + (loaded / 1048576).toFixed(1) + '/' + (total / 1048576).toFixed(1) + ' MB)' : (loaded / 1048576).toFixed(1) + ' MB';
                 if (elapsed > 0.35 && loaded > 0) {
                     const speed = loaded / elapsed;
-                    if (total) {
-                        ldEta.textContent = '预计剩余 ' + fmtDuration((total - loaded) / speed);
-                    } else {
-                        ldEta.textContent = '速度 ' + (speed / 1048576).toFixed(2) + ' MB/s';
-                    }
-                } else {
-                    ldEta.textContent = '计算中…';
-                }
+                    if (total) { ldEta.textContent = '预计剩余 ' + fmtDuration((total - loaded) / speed); } 
+                    else { ldEta.textContent = '速度 ' + (speed / 1048576).toFixed(2) + ' MB/s'; }
+                } else { ldEta.textContent = '计算中…'; }
             }
-            const buf = new Uint8Array(loaded);
-            let off = 0;
-            for (const c of chunks) {
-                buf.set(c, off);
-                off += c.length;
-            }
+            const buf = new Uint8Array(loaded); let off = 0;
+            for (const c of chunks) { buf.set(c, off); off += c.length; }
             return buf;
         }
 
+        // 核心：并发预加载资源
+        async function prefetchAssets(bytes) {
+            if (!bytes) return;
+            try {
+                // 将 WASM 转换为字符串，暴力提取所有可能包含的文件名
+                const wasmStr = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+                
+                // 放宽正则：不管前面有没有 assets/ 或 pkg/，只要以常见后缀结尾全抓出来
+                const regex = /[a-zA-Z0-9_\.\/-]+\.(?:ogg|png|ttf|json|webp|wav|mp3|atlas|yaml)/gi;
+                const matches = wasmStr.match(regex) || [];
+
+                // wasm 数据段里相邻字符串没有分隔符（例如 "phigros.ttffont.ttf"），
+                // 贪婪匹配会把它们粘成一整段，这里按后缀边界切回独立文件名。
+                const splitGlued = (str) => {
+                    const out = [];
+                    let rest = str;
+                    while (rest) {
+                        const m = /^[a-zA-Z0-9_\/-]+?\.(?:ogg|png|ttf|json|webp|wav|mp3|atlas|yaml)/i.exec(rest);
+                        if (!m) break;
+                        out.push(m[0]);
+                        rest = rest.slice(m[0].length);
+                    }
+                    return out;
+                };
+
+                // 切分粘连串、去掉前导 ./ 或 /、合并重复斜杠。保留 wasm 里的原始路径，
+                // 真正请求时再按「原路径 → assets/ 前缀」两种候选依次尝试。
+                const uniqueAssets = [...new Set(
+                    matches.flatMap(splitGlued)
+                )].map(path => path.replace(/^\.\//, '').replace(/^\/+/, ''))
+                  .filter(path => path.length > 0)
+                  .map(path => path.replace(/\/{2,}/g, '/'))
+                  .filter((path, i, arr) => arr.indexOf(path) === i);
+                
+                console.log(`[Prefetch] 提取到 ${uniqueAssets.length} 个潜在资源，准备并发...`);
+                
+                if (uniqueAssets.length === 0) {
+                    ldHint.textContent = "未提取到资源，走默认加载";
+                    return;
+                }
+
+                window.__phiraAssetCache = new Map();
+
+                // 进谱面（gameplay）时才用的资源：respack 贴图 + 各种音效。
+                // 官方源里音效在 respack/ 下，但本站把它们放在 assets/ 根目录，
+                // 所以这里直接写实际存在的路径，避免进谱面后先试一次 404 再回退。
+                const gameplayFiles = [
+                    'respack/click.png', 'respack/flick.png', 'respack/drag.png', 'respack/hold.png',
+                    'respack/click_mh.png', 'respack/flick_mh.png', 'respack/drag_mh.png',
+                    'respack/hold_mh.png', 'respack/hit_fx.png', 'respack/info.yml',
+                    'assets/click.ogg', 'assets/flick.ogg', 'assets/drag.ogg',
+                    'assets/button.ogg', 'assets/button_large.ogg', 'assets/switch.ogg',
+                    'assets/cali.ogg', 'assets/cali_hit.ogg', 'assets/ending.ogg'
+                ];
+                // 必须在下面计算 total 之前合并：worker 只遍历 [0, total)，
+                // 之前这段写在 total 之后，导致 respack/音效实际上从来没被预加载过。
+                uniqueAssets.unshift(...gameplayFiles.filter(p => uniqueAssets.indexOf(p) === -1));
+
+                let loadedCount = 0;
+                const total = uniqueAssets.length;
+                let idx = 0;
+                const concurrency = 10; // 并发数
+
+                // 按「原路径 → assets/ → respack/ → 裸名」依次尝试；
+                // 404 说明该路径不存在，直接换下一个，不要重试。
+                async function fetchAsset(path) {
+                    const base = path.split('/').pop();
+                    const candidates = [];
+                    const add = (u) => { if (u && candidates.indexOf(u) === -1) candidates.push(u); };
+                    add(path);
+                    if (path.indexOf('assets/') === 0) {
+                        add(path.slice('assets/'.length));
+                        add('assets/' + base);
+                    } else if (path.indexOf('respack/') === 0) {
+                        add(path.slice('respack/'.length));
+                        add('assets/' + path);
+                        add('assets/' + base);
+                    } else {
+                        add('assets/' + path);
+                        add('respack/' + path);
+                        add(base);
+                    }
+                    for (const url of candidates) {
+                        // 静态资源一律走本站（EO 静态托管），phira1 只负责跨域请求。
+                        // 带上 X-Requested-With，避免 IDM 把资源当下载文件拦截。
+                        for (let attempt = 0; attempt < 2; attempt++) {
+                            try {
+                                const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                                if (resp.ok) return { url, buf: await resp.arrayBuffer() };
+                                if (resp.status === 404) break;
+                            } catch (e) {}
+                        }
+                    }
+                    return null;
+                }
+                
+                async function worker() {
+                    while (idx < total) {
+                        const path = uniqueAssets[idx++];
+                        const hit = await fetchAsset(path);
+                        if (hit) {
+                            window.__phiraAssetCache.set(hit.url, hit.buf);
+                            // 同时把去掉 assets/ / respack/ 前缀的裸名也存一份，双保险
+                            window.__phiraAssetCache.set(hit.url.replace(/^(assets|respack)\//, ''), hit.buf);
+                        }
+                        loadedCount++;
+                        if (loadedCount % 10 === 0 || loadedCount === total) {
+                            ldHint.textContent = `正在并行下载资源 (${loadedCount}/${total})…`;
+                        }
+                    }
+                }
+                
+                const workers = Array.from({ length: Math.min(concurrency, total) }, () => worker());
+                await Promise.all(workers);
+                console.log(`[Prefetch] 并发下载完成！`);
+            } catch (e) {
+                console.warn('[Prefetch] 预加载失败:', e);
+            }
+        }
+
         try {
-            // 先把 IndexedDB 里的虚拟文件系统加载到内存，再启动 wasm。
             if (window.__phiraStorageReady) {
                 ldHint.textContent = '正在读取本地存档…';
-                try {
-                    await window.__phiraStorageReady;
-                } catch (e) {
-                    // 存储初始化失败时仍然继续（文件会退回内存模式）。
-                }
+                try { await window.__phiraStorageReady; } catch (e) {}
             }
 
-            ldHint.textContent = '正在下载游戏资源…';
-            // 通过无扩展名出口加载 wasm，避免 IDM 按 .wasm 拦截下载
-            const wasmUrl = "/__res?p=" + encodeURIComponent("./pkg/phira_bg.wasm");
+            ldHint.textContent = '正在下载游戏主体…';
+            const wasmUrl = "./pkg/phira_bg.wasm?v=23";
 
             let bytes = null;
             try {
                 bytes = await fetchWithProgress(wasmUrl, 'wasm');
             } catch (e) {
-                // 流式下载失败时回退到让 wasm-bindgen 自己抓取 URL
                 bytes = null;
             }
 
-            ldFill.style.width = '100%';
-            ldFill.classList.add('indeterminate');
-            ldPct.textContent = '100%';
+            ldFill.style.width = '100%'; ldFill.classList.add('indeterminate');
+            ldPct.textContent = bytes ? '100% (' + (bytes.byteLength / 1048576).toFixed(1) + ' MB)' : '100%';
             ldEta.textContent = '';
-            ldHint.textContent = '正在加载游戏资源，请稍候…';
+            
+            // 启动并发预加载
+            await prefetchAssets(bytes);
+
+            ldHint.textContent = '正在加载游戏引擎…';
 
             let exports = null;
             if (bytes) {
-                try {
-                    exports = await init(bytes);
-                } catch (e) {
-                    console.warn('直接注入 wasm 字节失败，回退为 URL 加载：', e);
+                try { exports = await init(bytes); } 
+                catch (e) {
                     exports = await init(wasmUrl);
                 }
             } else {
                 exports = await init(wasmUrl);
             }
-            // wasm 导出重入守卫（见下方 guardWasmExports 说明）。
-            window.wasm_exports = guardWasmExports(exports);
-            window.wasm_memory = exports.memory;
+            
+            window.wasm_exports = guardWasmExports(exports); window.wasm_memory = exports.memory;
 
-            // 统计 canvas 上的实际绘制调用，用来判断 wasm 是否真的画出了东西。
-            // 加载阶段 miniquad 的帧循环照样在跑，但一次绘制调用都没有（画面只是
-            // 清屏后的纯色），这正是「进度条动画播完还要黑屏一阵」的来源。
-            //
-            // 只能在 init() 之后做：此时 gl.js 已经建好 WebGL context，并把 instanced
-            // 绘制挂成了 context 自身的属性。Phira 走的是 instanced 路径
-            // （gl.drawArraysInstanced / gl.drawElementsInstanced），所以只改
-            // WebGLRenderingContext.prototype 是抓不到的，必须覆盖 context 实例上的属性。
             let __drawTotal = 0;
             window.__phiraDrawTotal = function () { return __drawTotal; };
             // 这个计数器只在加载阶段有用；每帧几十上百次绘制都过一层 JS 包装
@@ -808,7 +873,6 @@
             };
             (function () {
                 const cv = document.querySelector('canvas');
-                // 同一个 canvas 上重复 getContext 会拿到同一个已存在的 context，不会重建
                 const g = cv && (cv.getContext('webgl') || cv.getContext('webgl2'));
                 if (!g) return;
                 ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'].forEach(function (name) {
@@ -819,24 +883,16 @@
                 });
             })();
 
-            // Phira 的 wasm 入口是 `quad_main`（phira/src/lib.rs 中的 #[no_mangle] 导出）
             window.wasm_exports.quad_main();
 
-            // 等 wasm 真的在画布上画出内容后再淡出加载界面。
-            // 旧实现是固定 1.5s 后淡出，但 `quad_main()` 返回时 wasm 还没画第一帧：
-            // 它还要读 IndexedDB 存档、初始化 WebAudio、加载字体等，这期间帧循环
-            // 只做清屏，于是进度条动画播完就出现一段黑屏。
             ldHint.textContent = '正在启动游戏引擎，请稍候…';
             (function waitFirstFrame() {
                 const t0 = performance.now();
-                let last = window.__phiraDrawTotal();
-                let frames = 0;
+                let last = window.__phiraDrawTotal(); let frames = 0;
                 (function tick() {
                     const now = window.__phiraDrawTotal();
-                    if (now > last) frames++;
-                    else frames = 0;
+                    if (now > last) frames++; else frames = 0;
                     last = now;
-                    // 连续两帧都有绘制，认为画面已经稳定出现
                     if (frames >= 2 || performance.now() - t0 > 30000) {
                         loadingEl.classList.add('hide');
                         // 加载完成：移除每帧绘制计数包装，把 JS 开销还给游戏。

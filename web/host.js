@@ -615,6 +615,277 @@
         if (canvas && canvas.focus) canvas.focus();
     }
 
+    // ---------------------------------------------------------------------
+    // 多人联机：HTTP 隧道
+    //
+    // phira-mp 是「TCP + 二进制帧」协议，浏览器开不了 TCP。phira1 主机只有
+    // nginx + PHP-FPM（没有常驻进程，跑不了 WebSocket），所以用三个 HTTP
+    // 端点把它接起来（服务端只搬字节，不解析协议）：
+    //
+    //   POST /__mp/open   建立会话，登记目标服务器地址 host:port
+    //   POST /__mp/send   上行：一段原始字节追加到服务端发送缓冲
+    //   POST /__mp/tunnel 下行：请求内保持与目标 TCP 的连接，流式吐出收到的字节
+    //
+    // 隧道请求的 body 是「初始帧」（协议版本 + Authenticate），所以隧道每次
+    // 重连都等价于重新认证一次；phira-mp 服务端对同一 token 的短时重连是原生
+    // 支持的（10 秒内被新连接顶替就不会掉出房间），所以周期性重连不会掉线。
+    // ---------------------------------------------------------------------
+
+    var MP_BASE = "https://phira1.xytools.qzz.io";
+    if (typeof window !== "undefined" && window.__phiraMpBase) {
+        MP_BASE = window.__phiraMpBase;
+    }
+    // 隧道被服务端按超时切断后，稍等一下再重连。
+    var MP_RECONNECT_DELAY = 80;
+    // 上行合并窗口：把这一小段时间内产生的命令攒成一次 POST。
+    var MP_TX_WINDOW = 20;
+
+    var mpSession = {
+        sid: null,
+        init: null,
+        status: 0, // 0 空闲 / 1 建立中 / 2 已连接 / -1 失败或已断开
+        rx: [],
+        rxBytes: 0,
+        tx: [],
+        txTimer: null,
+        tunnelRunning: false,
+        closed: true,
+        lastError: "",
+    };
+
+    function mpSleep(ms) {
+        return new Promise(function (r) {
+            setTimeout(r, ms);
+        });
+    }
+
+    // 隧道响应是 SSE（text/event-stream）：`data: <base64>` 是数据，
+    // `: xxx` 是注释（心跳），用空行分隔事件。
+    var mpTextDecoder = new TextDecoder("utf-8");
+
+    function mpHandleSseFrame(frame) {
+        if (!frame) return;
+        var lines = frame.split("\n");
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            if (!line || line.charAt(0) === ":") continue; // 注释 / 心跳
+            if (line.indexOf("data:") !== 0) continue;
+            var b64 = line.slice(5).replace(/^\s+/, "");
+            if (!b64) continue;
+            var bytes = base64ToBytes(b64);
+            if (bytes.length) {
+                mpSession.rx.push(bytes);
+                mpSession.rxBytes += bytes.length;
+            }
+        }
+    }
+
+    function mpReset() {
+        mpSession.sid = null;
+        mpSession.init = null;
+        mpSession.status = 0;
+        mpSession.rx = [];
+        mpSession.rxBytes = 0;
+        mpSession.tx = [];
+        mpSession.tunnelRunning = false;
+        mpSession.closed = true;
+        mpSession.lastError = "";
+        if (mpSession.txTimer !== null) {
+            clearTimeout(mpSession.txTimer);
+            mpSession.txTimer = null;
+        }
+    }
+
+    function mpRunTunnel() {
+        if (mpSession.tunnelRunning) return;
+        mpSession.tunnelRunning = true;
+        var sid = mpSession.sid;
+        (async function () {
+            while (!mpSession.closed && mpSession.sid === sid) {
+                try {
+                    var resp = await fetch(MP_BASE + "/__mp/tunnel?sid=" + sid, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/octet-stream",
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                        body: mpSession.init,
+                        cache: "no-store",
+                    });
+                    if (!resp.ok || !resp.body) {
+                        throw new Error("tunnel http " + resp.status);
+                    }
+                    mpSession.status = 2;
+                    var reader = resp.body.getReader();
+                    var pending = "";
+                    for (;;) {
+                        var r = await reader.read();
+                        if (r.done) break;
+                        if (!r.value || !r.value.length) continue;
+                        pending += mpTextDecoder.decode(r.value, { stream: true });
+                        var idx;
+                        while ((idx = pending.indexOf("\n\n")) >= 0) {
+                            mpHandleSseFrame(pending.slice(0, idx));
+                            pending = pending.slice(idx + 2);
+                        }
+                    }
+                } catch (e) {
+                    mpSession.lastError = String(e);
+                }
+                if (mpSession.closed || mpSession.sid !== sid) break;
+                await mpSleep(MP_RECONNECT_DELAY);
+            }
+            mpSession.tunnelRunning = false;
+        })();
+    }
+
+    var mpTxRunning = false;
+
+    function mpFlushTx() {
+        if (mpTxRunning) return;
+        mpTxRunning = true;
+        (async function () {
+            while (mpSession.tx.length && !mpSession.closed && mpSession.sid) {
+                var sid = mpSession.sid;
+                var total = 0;
+                var i;
+                for (i = 0; i < mpSession.tx.length; i++) total += mpSession.tx[i].length;
+                var merged = new Uint8Array(total);
+                var off = 0;
+                for (i = 0; i < mpSession.tx.length; i++) {
+                    merged.set(mpSession.tx[i], off);
+                    off += mpSession.tx[i].length;
+                }
+                mpSession.tx = [];
+                try {
+                    await fetch(MP_BASE + "/__mp/send?sid=" + sid, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/octet-stream",
+                            "X-Requested-With": "XMLHttpRequest",
+                        },
+                        body: merged,
+                        cache: "no-store",
+                    });
+                } catch (e) {
+                    mpSession.lastError = String(e);
+                }
+            }
+            mpTxRunning = false;
+        })();
+    }
+
+    function mpScheduleTx() {
+        if (mpSession.txTimer !== null) return;
+        mpSession.txTimer = setTimeout(function () {
+            mpSession.txTimer = null;
+            mpFlushTx();
+        }, MP_TX_WINDOW);
+    }
+
+    /// 建立会话。init 是每次隧道（重）连时先写进 TCP 的初始帧。
+    function host_mp_open(addrPtr, addrLen, initPtr, initLen) {
+        var addr = readUtf8(addrPtr >>> 0, addrLen >>> 0);
+        var mem = memory();
+        var init = new Uint8Array(new Uint8Array(mem.buffer, initPtr >>> 0, initLen >>> 0));
+
+        mpReset();
+        mpSession.closed = false;
+        mpSession.status = 1;
+
+        (async function () {
+            try {
+                var resp = await fetch(MP_BASE + "/__mp/open", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Requested-With": "XMLHttpRequest",
+                    },
+                    body: JSON.stringify({ addr: addr }),
+                    cache: "no-store",
+                });
+                if (!resp.ok) throw new Error("open http " + resp.status);
+                var j = await resp.json();
+                if (!j || !j.sid) throw new Error("open failed");
+                if (mpSession.closed) return;
+                mpSession.sid = j.sid;
+                mpSession.init = init;
+                mpSession.status = 2;
+                mpRunTunnel();
+            } catch (e) {
+                mpSession.status = -1;
+                mpSession.lastError = String(e);
+            }
+        })();
+
+        return 0;
+    }
+
+    function host_mp_status() {
+        return mpSession.status;
+    }
+
+    // 更新隧道每次（重）连时重放的初始帧（认证成功后由 wasm 侧写入认证帧）。
+    function host_mp_set_init(ptr, len) {
+        var mem = memory();
+        mpSession.init = new Uint8Array(new Uint8Array(mem.buffer, ptr >>> 0, len >>> 0));
+        return 0;
+    }
+
+    function host_mp_send(ptr, len) {
+        if (mpSession.closed || !mpSession.sid) return -1;
+        var mem = memory();
+        // 复制一份：wasm 内存增长后原视图会失效。
+        var bytes = new Uint8Array(new Uint8Array(mem.buffer, ptr >>> 0, len >>> 0));
+        mpSession.tx.push(bytes);
+        mpScheduleTx();
+        return 0;
+    }
+
+    function host_mp_recv(out, cap) {
+        if (mpSession.rxBytes <= 0) return 0;
+        var mem = memory();
+        var dst = new Uint8Array(mem.buffer, out >>> 0, cap >>> 0);
+        var written = 0;
+        while (mpSession.rx.length && written < dst.length) {
+            var chunk = mpSession.rx[0];
+            var need = dst.length - written;
+            if (chunk.length <= need) {
+                dst.set(chunk, written);
+                written += chunk.length;
+                mpSession.rx.shift();
+            } else {
+                dst.set(chunk.subarray(0, need), written);
+                mpSession.rx[0] = chunk.subarray(need);
+                written += need;
+            }
+        }
+        mpSession.rxBytes -= written;
+        return written;
+    }
+
+    function host_mp_close() {
+        var sid = mpSession.sid;
+        mpSession.closed = true;
+        mpReset();
+        if (sid) {
+            try {
+                fetch(MP_BASE + "/__mp/close?sid=" + sid, {
+                    method: "POST",
+                    cache: "no-store",
+                    keepalive: true,
+                });
+            } catch (e) {}
+        }
+        return 0;
+    }
+
+    function host_mp_error(out, cap) {
+        var bytes = utf8Bytes(mpSession.lastError || "");
+        if (!bytes.length) return 0;
+        return writeBytes(out, cap, bytes);
+    }
+
     // 兜底：把页面级键盘事件转发给游戏 canvas。
     // miniquad 只监听 canvas 自身的 keydown/keyup，一旦焦点跑到 body
     // （例如刚关掉输入框、或点到页面空白处），键盘游玩就会完全失效。
@@ -682,6 +953,13 @@
         host_storage_write: host_storage_write,
         host_storage_remove: host_storage_remove,
         host_storage_keys: host_storage_keys,
+        host_mp_open: host_mp_open,
+        host_mp_set_init: host_mp_set_init,
+        host_mp_status: host_mp_status,
+        host_mp_send: host_mp_send,
+        host_mp_recv: host_mp_recv,
+        host_mp_close: host_mp_close,
+        host_mp_error: host_mp_error,
         on_game_start: on_game_start,
     };
 

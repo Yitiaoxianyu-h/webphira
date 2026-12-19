@@ -12,14 +12,26 @@ $toolsDir = Join-Path $root "tools"
 # --- 本机 Rust 环境（该目录存在时才生效，否则沿用系统已有的 PATH/环境变量）---
 $localRust = "D:\Rust"
 if (Test-Path -LiteralPath $localRust) {
-    # 本机把 cargo 注册表放在隐藏目录 .cargo，工具链放在 rustup，MinGW 在 .toolchain\w64devkit。
-    $env:CARGO_HOME = Join-Path $localRust ".cargo"
+    # cargo 注册表可能在 cargo/ 或隐藏目录 .cargo/，优先使用已有缓存的那个；
+    # cargo.exe 本身在 cargo\bin（或 .cargo\bin），必须加入 PATH 才能找到。
+    $cargoHome = Join-Path $localRust "cargo"
+    if (-not (Test-Path -LiteralPath (Join-Path $cargoHome "registry"))) {
+        $hiddenCargo = Join-Path $localRust ".cargo"
+        if (Test-Path -LiteralPath $hiddenCargo) { $cargoHome = $hiddenCargo }
+    }
+    $env:CARGO_HOME = $cargoHome
     $env:RUSTUP_HOME = Join-Path $localRust "rustup"
     $env:RUSTUP_TOOLCHAIN = "stable-x86_64-pc-windows-gnu"
     $env:TMP = Join-Path $localRust "tmp"
     $env:TEMP = $env:TMP
     New-Item -ItemType Directory -Force -Path $env:TMP | Out-Null
-    $env:PATH = (Join-Path $localRust ".toolchain\w64devkit\bin") + ";" + $env:PATH
+    # 顺序：后加入的在 PATH 最前。rustc 的 gnu 目标需要链接 -lgcc_eh，
+    # 旧的 mingw 8.1 才提供该库（w64devkit 没有），所以 mingw 可用时优先；
+    # 只有找不到 mingw 时才回退到 w64devkit。
+    foreach ($bin in @(".toolchain\w64devkit\bin", "cargo\bin", ".cargo\bin", "mingw\mingw64\bin")) {
+        $dir = Join-Path $localRust $bin
+        if (Test-Path -LiteralPath $dir) { $env:PATH = $dir + ";" + $env:PATH }
+    }
 }
 
 # wasm-bindgen：优先使用仓库内 tools/ 或同级 tools/ 下的预编译目录，否则用 PATH 上已安装的。
@@ -54,6 +66,13 @@ if (-not $python) { $python = "python" }
 
 Set-Location -LiteralPath $root
 
+# 构建产物目录。可用环境变量 CARGO_TARGET_DIR 覆盖。
+# 注意：当项目路径包含中文时，mingw gcc 8.1 读取 response file 中的 UTF-8
+# 路径会失败（链接阶段报找不到 .o），此时把 CARGO_TARGET_DIR 指到纯 ASCII 路径
+# （例如 D:\phira-target）即可。
+$targetDir = $env:CARGO_TARGET_DIR
+if (-not $targetDir) { $targetDir = Join-Path $root "target" }
+
 # wasm 侧打开批量内存/符号扩展等现代指令：生成的代码更小、跑得更快。
 # 这些特性在所有支持 WebGPU 的浏览器里都可用，旧浏览器也能正常解析。
 $wasmFeatures = "-C target-feature=+bulk-memory,+mutable-globals,+sign-ext"
@@ -65,13 +84,14 @@ if ($env:RUSTFLAGS) {
 
 Write-Host "[1/5] cargo build -p phira --target wasm32-unknown-unknown --release"
 # `chat` 打开多人联机的聊天框（panel.rs 里 CHAT_ENABLED 由该 feature 决定）。
-cargo build -p phira --target wasm32-unknown-unknown --release --no-default-features --features chat
+cargo build -p phira --target wasm32-unknown-unknown --release --no-default-features --features chat --target-dir $targetDir
 if ($LASTEXITCODE -ne 0) {
     throw "cargo build failed, exit code: $LASTEXITCODE"
 }
 
 Write-Host "[2/4] wasm-bindgen --target web"
-wasm-bindgen --target web --no-typescript --out-dir web\pkg target\wasm32-unknown-unknown\release\phira.wasm
+$wasmIn = Join-Path $targetDir "wasm32-unknown-unknown\release\phira.wasm"
+wasm-bindgen --target web --no-typescript --out-dir web\pkg $wasmIn
 if ($LASTEXITCODE -ne 0) {
     throw "wasm-bindgen failed, exit code: $LASTEXITCODE"
 }
